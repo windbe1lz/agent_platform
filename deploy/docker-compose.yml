@@ -1,0 +1,51 @@
+# deploy/docker-compose.yml
+version: "3.9"
+
+services:
+  agent-platform:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../.env
+    environment:
+      - MYSQL_URI=mysql+pymysql://agent:agent123@mysql:3306/agent_platform
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_USER: agent
+      MYSQL_PASSWORD: agent123
+      MYSQL_DATABASE: agent_platform
+      MYSQL_ROOT_PASSWORD: rootpassword # 如果不需要 root 访问可以省略或者用随机串
+    volumes:
+      - mysqldata:/var/lib/mysql
+      # 如果有初始化脚本，可以保留这行（后缀得相应由 .sql 适配 MySQL）：
+      # - ../migrations/001_init_checkpoint.sql:/docker-entrypoint-initdb.d/001_init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "3306:3306"
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "6379:6379"
+
+volumes:
+  mysqldata:
